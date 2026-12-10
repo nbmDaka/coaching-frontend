@@ -1,7 +1,7 @@
-import { StrictMode, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { StrictMode, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { Activity, ArrowRight, Camera, Clapperboard, Film, Play, Search, Upload } from 'lucide-react'
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Activity, ArrowRight, Camera, Clapperboard, Search, Upload } from 'lucide-react'
 import { dateFormat, getAnalysis, getVideo, readHistory, rememberAnalysis, type AnalysisEntry, type Status } from './analysis'
 import { Result, StatusBadge } from './result'
 import { UploadForm } from './upload-form'
@@ -55,7 +55,6 @@ function AnalysisThumbnail({ entry }: { entry: AnalysisEntry }) {
 
   return <div className="record-frame" ref={container} aria-hidden="true">
     {preview ? <video src={preview} preload="metadata" muted playsInline onError={() => setPreview('')} /> : <Clapperboard size={30} strokeWidth={1.4} />}
-    {preview && <span><Play size={15} fill="currentColor" /></span>}
   </div>
 }
 
@@ -63,21 +62,55 @@ function SportsHome() {
   return <header className="sports-home">
     <div className="sports-intro">
       <h1><span>Анализ</span> <span>движения</span></h1>
-      <p>Загрузите запись тренировки или включите камеру, чтобы увидеть движение по кадрам.</p>
       <div className="sports-actions">
         <Link className="button primary" to="/analyses/new"><Upload size={18} /> Загрузить видео</Link>
-        <Link className="button secondary" to="/live"><Camera size={18} /> Live-камера</Link>
+        <Link className="button secondary" to="/live"><Camera size={18} /> Live</Link>
       </div>
     </div>
     <div className="sports-image" aria-hidden="true" />
   </header>
 }
 
+function AnalysisLink({ id, className, backTo, children }: {
+  id: string
+  className: string
+  backTo: string
+  children: ReactNode
+}) {
+  const navigate = useNavigate()
+  const to = `/analyses/${id}`
+  return <Link className={className} to={to} onClick={(event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    navigate(to, { state: { backTo, scrollY: window.scrollY } })
+    window.scrollTo(0, 0)
+  }}>{children}</Link>
+}
+
 function History() {
   const [entries, setEntries] = useState(readHistory)
   const [refreshError, setRefreshError] = useState(false)
-  const [filter, setFilter] = useState<Filter>('all')
-  const [query, setQuery] = useState('')
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const filter = filters.find(({ value }) => value === params.get('status'))?.value ?? 'all'
+  const query = params.get('q') ?? ''
+  const filterRef = useRef<HTMLInputElement>(null)
+  const latest = entries[0]
+  const backTo = location.pathname + location.search
+  const backScroll = Number(location.state?.scrollY) || 0
+
+  useEffect(() => {
+    if (!backScroll) return
+    const animation = requestAnimationFrame(() => window.scrollTo(0, backScroll))
+    return () => cancelAnimationFrame(animation)
+  }, [backScroll])
+
+  function updateParam(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -111,17 +144,36 @@ function History() {
   }, [])
 
   const search = query.trim().toLocaleLowerCase()
+  const filtering = filter !== 'all' || Boolean(search)
   const visible = entries.filter((entry) => matchesFilter(entry.status, filter) &&
+    (filtering || entry.id !== latest?.id) &&
     [entry.movement, entry.sport, entry.fileName].some((value) => value?.toLocaleLowerCase().includes(search)))
   return <>
-    <SportsHome />
-    <section className="history" aria-labelledby="history-title">
+    {latest ? <>
+      <header className="library-heading">
+        <h1>Анализы</h1>
+        <Link to="/analyses/new" className="button primary"><Upload size={17} /> Загрузить видео</Link>
+      </header>
+      <section className="recent" aria-labelledby="recent-title">
+        <AnalysisLink className="recent-link" id={latest.id} backTo={backTo}>
+          <AnalysisThumbnail entry={latest} />
+          <div className="recent-info">
+            <h2 id="recent-title">Последняя запись</h2>
+            <strong>{latest.movement}</strong>
+            <div className="record-meta"><span>{latest.sport}</span><time dateTime={latest.created_at}>{dateFormat.format(new Date(latest.created_at))}</time></div>
+            <StatusBadge status={latest.status} />
+            <span className="recent-open">{latest.status === 'completed' ? 'Открыть разбор' : 'Открыть запись'} <ArrowRight size={18} /></span>
+          </div>
+        </AnalysisLink>
+      </section>
+    </> : <SportsHome />}
+    {(entries.length !== 1 || filtering) && <section className="history" aria-labelledby="history-title">
       <h2 className="history-title" id="history-title">История анализов</h2>
       {entries.length > 0 && <>
         <div className="history-toolbar">
           <div className="history-filters" role="group" aria-label="Статус анализа">
             {filters.map(({ value, label }) => (
-              <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
+              <button key={value} type="button" aria-pressed={filter === value} onClick={() => updateParam('status', value === 'all' ? '' : value)}>
                 {label}
                 {value === 'all' && <span>{entries.length}</span>}
               </button>
@@ -129,7 +181,7 @@ function History() {
           </div>
           <label className="history-search">
             <Search size={17} />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+            <input ref={filterRef} type="search" value={query} onChange={(event) => updateParam('q', event.target.value)}
               placeholder="Поиск по записям" aria-label="Поиск по записям" />
           </label>
         </div>
@@ -137,17 +189,19 @@ function History() {
       {refreshError && <p className="notice" role="status">Не удалось обновить статус. Показываем последнее состояние.</p>}
       {visible.length === 0 ? (
         <div className="empty">
-          <span className="empty-icon"><Film size={30} strokeWidth={1.5} /></span>
           <div>
             <h2>{entries.length ? 'Записи не найдены' : 'Здесь появятся ваши разборы'}</h2>
-            <p>{entries.length ? 'Измените запрос или выберите другой статус.' : 'Загрузите видео тренировки в MP4, MOV или WebM.'}</p>
+            {entries.length > 0 && <button type="button" className="button secondary" onClick={() => {
+              setParams({}, { replace: true })
+              filterRef.current?.focus()
+            }}>Сбросить фильтры</button>}
           </div>
         </div>
       ) : (
         <ul className="history-list">
           {visible.map((entry) => (
             <li key={entry.id}>
-              <Link className="analysis-card" to={`/analyses/${entry.id}`}>
+              <AnalysisLink className="analysis-card" id={entry.id} backTo={backTo}>
                 <AnalysisThumbnail entry={entry} />
                 <div className="record-info">
                   <div className="record-title">
@@ -159,12 +213,12 @@ function History() {
                     <StatusBadge status={entry.status} />
                   </div>
                 </div>
-              </Link>
+              </AnalysisLink>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </section>}
   </>
 }
 

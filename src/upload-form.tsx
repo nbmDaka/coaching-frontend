@@ -11,6 +11,7 @@ export function UploadForm() {
   const [file, setFile] = useState<File>()
   const [preview, setPreview] = useState('')
   const [error, setError] = useState('')
+  const [fileError, setFileError] = useState('')
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<number>()
   const [dragging, setDragging] = useState(false)
@@ -34,10 +35,11 @@ export function UploadForm() {
     if (!candidate || busy) return
     const extension = candidate.name.split('.').pop()?.toLowerCase() ?? ''
     if (!Object.hasOwn(formats, extension) || candidate.size < 1 || candidate.size > maxSize) {
-      setError('Выберите непустое видео MP4, MOV или WebM размером до 500 МБ.')
+      setFileError('Выберите непустое видео MP4, MOV или WebM размером до 500 МБ.')
       return
     }
     setError('')
+    setFileError('')
     setPreviewError(false)
     setFile(candidate)
   }
@@ -54,7 +56,7 @@ export function UploadForm() {
       return
     }
     if (!file) {
-      setError('Выберите видео для анализа.')
+      setFileError('Выберите видео для анализа.')
       return
     }
     const extension = file.name.split('.').pop()!.toLowerCase()
@@ -93,6 +95,7 @@ export function UploadForm() {
     <form className="upload-form" onSubmit={submit}>
       <div className="upload-field">
         <input id="video-file" ref={input} type="file" className="visually-hidden" aria-label="Выбрать видео"
+          aria-invalid={!!fileError} aria-describedby={fileError ? 'file-error' : undefined}
           accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" disabled={busy}
           onChange={(event) => {
             select(event.currentTarget.files?.[0])
@@ -106,14 +109,14 @@ export function UploadForm() {
                 const duration = event.currentTarget.duration
                 if (Number.isFinite(duration) && duration > 60) {
                   setFile(undefined)
-                  setError('Длительность видео должна быть до 60 секунд.')
+                  setFileError('Длительность видео должна быть до 60 секунд.')
                 }
               }} />}
             {previewError && <p className="muted">Браузер не поддерживает предпросмотр этого видео.</p>}
             <div className="selected-file">
               <FileVideo size={20} /><span>{file.name}</span>
               <button type="button" className="icon-button" aria-label="Убрать файл" disabled={busy}
-                onClick={() => { setFile(undefined); setError('') }}><X size={18} /></button>
+                onClick={() => { setFile(undefined); setFileError(''); input.current?.focus() }}><X size={18} /></button>
             </div>
           </div>
         ) : (
@@ -125,12 +128,12 @@ export function UploadForm() {
               setDragging(false)
               select(event.dataTransfer.files[0])
             }}>
-            <Upload size={24} />
-            <strong>Перетащите видео сюда</strong>
+            <strong><Upload size={19} /> Выбрать видео</strong>
             <span>MP4, MOV, WebM · до 60 секунд и 500 МБ</span>
-            <span className="choose-file">Выбрать файл</span>
+            <span className="drop-hint">Можно перетащить файл сюда</span>
           </label>
         )}
+        {fileError && <p id="file-error" className="notice danger file-error" role="alert">{fileError}</p>}
       </div>
       <section className="upload-settings">
         <h2>О тренировке</h2>
@@ -144,7 +147,7 @@ export function UploadForm() {
           <span>{progress === 100 ? 'Подтверждаем загрузку…' : `Загрузка видео · ${progress}%`}</span>
         </div>}
         <div className="form-actions">
-          <button type="submit" className="button primary" disabled={busy}><Upload size={17} /> Запустить анализ</button>
+          <button type="submit" className="button primary" disabled={busy || !file}><Upload size={17} /> Запустить анализ</button>
           <Link to="/" className="button secondary">Отмена</Link>
         </div>
       </section>

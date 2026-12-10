@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Point, PoseResult } from './analysis'
+import { formatTime, type Point, type PoseResult } from './analysis'
 
 const sides = [
   { label: 'Левое колено', indices: [23, 25, 27], color: '#38bdf8' },
@@ -17,15 +17,15 @@ function kneeAngle(points: Point[], indices: number[], aspect: number) {
   return Math.atan2(Math.abs(ax * by - ay * bx), ax * bx + ay * by) * 180 / Math.PI
 }
 
-export function AngleChart({ result, position, aspect, seek }: {
+export function AngleChart({ result, position, duration, aspect, seek }: {
   result: PoseResult
   position: number
+  duration: number
   aspect: number
   seek: (ms: number) => void
 }) {
   const [side, setSide] = useState(0)
   const { label, indices, color } = sides[side]
-  const duration = Math.max(1, result.duration_ms)
   const series = useMemo(() => aspect ? result.pose_frames.map((frame) => ({
     time: frame.timestamp_ms,
     angle: kneeAngle(frame.landmarks, indices, aspect),
@@ -44,13 +44,16 @@ export function AngleChart({ result, position, aspect, seek }: {
   return <section className="angle-chart" aria-labelledby="angle-title">
     <div className="angle-heading">
       <h2 id="angle-title">Угол в колене</h2>
-      <strong style={{ color }}>{currentAngle == null ? '—' : `${Math.round(currentAngle)}°`}</strong>
+      <strong style={{ color }} aria-label={currentAngle == null ? 'Угол недоступен' : undefined}>{currentAngle == null ? '—' : `${Math.round(currentAngle)}°`}</strong>
     </div>
     <div className="angle-selector" role="group" aria-label="Колено">
       {sides.map(({ label }, index) => <button type="button" key={label} aria-pressed={side === index}
         onClick={() => setSide(index)}>{label}</button>)}
     </div>
-    {path ? (
+    <p className="graph-note">{currentAngle == null ? 'Угол недоступен на этом кадре' : 'Угол в плоскости кадра'}</p>
+    <details className="angle-detail">
+      <summary>График угла</summary>
+      {path ? (
       <div className="chart-area">
         <div className="chart-scale" aria-hidden="true"><span>180°</span><span>90°</span><span>0°</span></div>
         <div className="chart-plot">
@@ -62,11 +65,18 @@ export function AngleChart({ result, position, aspect, seek }: {
           </svg>
           <input className="chart-seek" type="range" min={0} max={duration} value={Math.min(duration, position)}
             aria-label={`Позиция на графике: ${label.toLowerCase()}`}
-            aria-valuetext={`${(position / 1000).toFixed(1)} с`}
-            onChange={(event) => seek(event.target.valueAsNumber)} />
+            aria-valuetext={formatTime(position)}
+            onChange={(event) => seek(event.target.valueAsNumber)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowLeft' || event.key === 'ArrowDown' || event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+                event.preventDefault()
+                seek(position + result.sample_interval_ms * (event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : -1))
+              }
+            }} />
         </div>
+        <div className="chart-time" aria-hidden="true"><span>{formatTime(0)}</span><span>{formatTime(duration / 2)}</span><span>{formatTime(duration)}</span></div>
       </div>
-    ) : <p className="muted chart-empty">Недостаточно видимых точек для графика.</p>}
-    <p className="graph-note">Угол в плоскости кадра</p>
+      ) : <p className="muted chart-empty">Недостаточно видимых точек для графика.</p>}
+    </details>
   </section>
 }

@@ -36,6 +36,11 @@ export const statusLabels: Record<Status, string> = {
 
 export const dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' })
 
+export function formatTime(ms: number) {
+  const seconds = Math.floor(ms / 1000)
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${Math.floor(ms / 100) % 10}`
+}
+
 const historyKey = 'motion-intelligence.analyses'
 
 export function readHistory(): AnalysisEntry[] {

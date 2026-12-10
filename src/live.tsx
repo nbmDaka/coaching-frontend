@@ -31,6 +31,7 @@ export default function Live() {
     session.current = null
     setDetected(false)
     setState('idle')
+    if (document.fullscreenElement === studio.current) void document.exitFullscreen().catch(() => {})
   }
 
   async function start() {
@@ -41,6 +42,7 @@ export default function Live() {
     setState('starting')
     let stream: MediaStream | undefined
     let model: PoseLandmarker | undefined
+    let loadingModel = false
     let animation = 0
     const work = {
       cancelled: false,
@@ -71,6 +73,7 @@ export default function Live() {
       video.srcObject = stream
       await video.play()
       if (work.cancelled) return
+      loadingModel = true
       model = await PoseLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
         baseOptions: { modelAssetPath },
         runningMode: 'VIDEO',
@@ -105,9 +108,11 @@ export default function Live() {
       if (work.cancelled) return
       stop()
       const name = error instanceof Error ? error.name : ''
-      setMessage(name === 'NotAllowedError'
-        ? 'Разрешите доступ к камере в браузере и попробуйте снова.'
-        : 'Не удалось открыть камеру или загрузить модель распознавания.')
+      if (loadingModel) setMessage('Не удалось загрузить модель. Проверьте подключение к интернету и повторите запуск.')
+      else if (!navigator.mediaDevices) setMessage('Откройте приложение по HTTPS или на localhost, чтобы включить камеру.')
+      else if (name === 'NotAllowedError') setMessage('Разрешите доступ к камере в настройках сайта и попробуйте снова.')
+      else if (name === 'NotFoundError') setMessage('Камера не найдена. Подключите её и попробуйте снова.')
+      else setMessage('Камеру не удалось открыть. Проверьте, свободна ли она, и попробуйте снова.')
     }
   }
 
@@ -120,28 +125,30 @@ export default function Live() {
     }
   }
 
-  return <section className="live-studio" ref={studio}>
+  return <section className={`live-studio ${state !== 'running' ? 'live-setup' : ''}`} ref={studio}>
     <header className="live-bar">
-      <h1>Live-анализ</h1>
-      <span className={`live-indicator ${state === 'running' && detected ? 'is-detected' : ''}`}>
-        {state === 'running' ? detected ? 'Поза распознана' : 'Поза вне кадра' : state === 'starting' ? 'Подключение' : 'Камера выключена'}
-      </span>
-      {document.fullscreenEnabled && <button type="button" className="icon-button" onClick={toggleFullscreen}
+      <h1>Live</h1>
+      {state === 'running' && <span className={`live-indicator ${detected ? 'is-detected' : ''}`} role="status">
+        {detected ? 'Поза распознана' : 'Поза пока не распознана'}
+      </span>}
+      {state === 'running' && document.fullscreenEnabled && <button type="button" className="icon-button" onClick={toggleFullscreen}
         aria-label={fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}>{fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}</button>}
     </header>
-    <div className="live-viewport">
+    <div className="live-viewport" hidden={state !== 'running'}>
       <video ref={camera} autoPlay playsInline muted aria-label="Изображение с камеры" />
       <canvas ref={overlay} aria-hidden="true" />
       <div className="live-reticle" aria-hidden="true"><i /><i /><i /><i /></div>
-      {state !== 'running' && <div className="live-prompt">
-        <Camera size={30} />
-        <p>{state === 'starting' ? 'Подключаем камеру и загружаем модель…' : 'Встаньте так, чтобы тело целиком попадало в кадр.'}</p>
-        {state === 'idle' && <button className="button primary" onClick={start}><Camera size={18} /> Включить камеру</button>}
-      </div>}
     </div>
-    <footer className="live-footer">
-      <p role={message ? 'alert' : undefined}>{message || 'Видео обрабатывается в браузере и не отправляется на сервер.'}</p>
-      {state !== 'idle' && <button className="button secondary" onClick={stop}><VideoOff size={18} /> Выключить камеру</button>}
-    </footer>
+    {state !== 'running' ? <div className="live-prompt">
+      <p>Встаньте так, чтобы тело целиком попадало в кадр. Видео обрабатывается в браузере.</p>
+      {message && <p className="notice danger" role="alert">{message}</p>}
+      {state === 'starting' ? <>
+        <p role="status">Подключаем камеру и загружаем модель…</p>
+        <button className="button secondary" onClick={stop}>Отмена</button>
+      </> : <button className="button primary" onClick={start}><Camera size={18} /> {message ? 'Попробовать снова' : 'Включить камеру'}</button>}
+    </div> : <footer className="live-footer">
+      {message && <p role="alert">{message}</p>}
+      <button className="button secondary" onClick={stop}><VideoOff size={18} /> Выключить камеру</button>
+    </footer>}
   </section>
 }
