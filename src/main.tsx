@@ -1,7 +1,7 @@
 import { StrictMode, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Activity, ArrowRight, Camera, Clapperboard, Search, Upload } from 'lucide-react'
+import { BrowserRouter, Link, matchPath, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Activity, ArrowRight, Clapperboard, ListVideo, Search, Upload, Video, X } from 'lucide-react'
 import { dateFormat, getAnalysis, getVideo, readHistory, rememberAnalysis, type AnalysisEntry, type Status } from './analysis'
 import { Result, StatusBadge } from './result'
 import { UploadForm } from './upload-form'
@@ -58,19 +58,6 @@ function AnalysisThumbnail({ entry }: { entry: AnalysisEntry }) {
   </div>
 }
 
-function SportsHome() {
-  return <header className="sports-home">
-    <div className="sports-intro">
-      <h1><span>Анализ</span> <span>движения</span></h1>
-      <div className="sports-actions">
-        <Link className="button primary" to="/analyses/new"><Upload size={18} /> Загрузить видео</Link>
-        <Link className="button secondary" to="/live"><Camera size={18} /> Live</Link>
-      </div>
-    </div>
-    <div className="sports-image" aria-hidden="true" />
-  </header>
-}
-
 function AnalysisLink({ id, className, backTo, children }: {
   id: string
   className: string
@@ -95,7 +82,6 @@ function History() {
   const filter = filters.find(({ value }) => value === params.get('status'))?.value ?? 'all'
   const query = params.get('q') ?? ''
   const filterRef = useRef<HTMLInputElement>(null)
-  const latest = entries[0]
   const backTo = location.pathname + location.search
   const backScroll = Number(location.state?.scrollY) || 0
 
@@ -144,99 +130,96 @@ function History() {
   }, [])
 
   const search = query.trim().toLocaleLowerCase()
-  const filtering = filter !== 'all' || Boolean(search)
   const visible = entries.filter((entry) => matchesFilter(entry.status, filter) &&
-    (filtering || entry.id !== latest?.id) &&
     [entry.movement, entry.sport, entry.fileName].some((value) => value?.toLocaleLowerCase().includes(search)))
+
   return <>
-    {latest ? <>
-      <header className="library-heading">
-        <h1>Анализы</h1>
-        <Link to="/analyses/new" className="button primary"><Upload size={17} /> Загрузить видео</Link>
-      </header>
-      <section className="recent" aria-labelledby="recent-title">
-        <AnalysisLink className="recent-link" id={latest.id} backTo={backTo}>
-          <AnalysisThumbnail entry={latest} />
-          <div className="recent-info">
-            <h2 id="recent-title">Последняя запись</h2>
-            <strong>{latest.movement}</strong>
-            <div className="record-meta"><span>{latest.sport}</span><time dateTime={latest.created_at}>{dateFormat.format(new Date(latest.created_at))}</time></div>
-            <StatusBadge status={latest.status} />
-            <span className="recent-open">{latest.status === 'completed' ? 'Открыть разбор' : 'Открыть запись'} <ArrowRight size={18} /></span>
+    <header className="library-heading">
+      <h1 id="library-title">Анализы</h1>
+    </header>
+    <section className="history" aria-labelledby="library-title">
+      {entries.length > 0 && <div className="history-toolbar">
+        <div className="history-search">
+          <label htmlFor="record-search">Поиск по записям</label>
+          <div className="history-search-field">
+            <Search size={19} aria-hidden="true" />
+            <input id="record-search" ref={filterRef} type="search" value={query} onChange={(event) => updateParam('q', event.target.value)}
+              placeholder="Движение, спорт или файл" />
+            {query && <button type="button" className="icon-button" aria-label="Очистить поиск" onClick={() => {
+              updateParam('q', '')
+              filterRef.current?.focus()
+            }}><X size={18} aria-hidden="true" /></button>}
           </div>
-        </AnalysisLink>
-      </section>
-    </> : <SportsHome />}
-    {(entries.length !== 1 || filtering) && <section className="history" aria-labelledby="history-title">
-      <h2 className="history-title" id="history-title">История анализов</h2>
-      {entries.length > 0 && <>
-        <div className="history-toolbar">
+        </div>
+        <div className="history-filterbar">
           <div className="history-filters" role="group" aria-label="Статус анализа">
             {filters.map(({ value, label }) => (
               <button key={value} type="button" aria-pressed={filter === value} onClick={() => updateParam('status', value === 'all' ? '' : value)}>
                 {label}
-                {value === 'all' && <span>{entries.length}</span>}
               </button>
             ))}
           </div>
-          <label className="history-search">
-            <Search size={17} />
-            <input ref={filterRef} type="search" value={query} onChange={(event) => updateParam('q', event.target.value)}
-              placeholder="Поиск по записям" aria-label="Поиск по записям" />
-          </label>
+          <span className="history-count" role="status">Показано {visible.length} из {entries.length}</span>
         </div>
-      </>}
+      </div>}
       {refreshError && <p className="notice" role="status">Не удалось обновить статус. Показываем последнее состояние.</p>}
       {visible.length === 0 ? (
         <div className="empty">
           <div>
-            <h2>{entries.length ? 'Записи не найдены' : 'Здесь появятся ваши разборы'}</h2>
-            {entries.length > 0 && <button type="button" className="button secondary" onClick={() => {
-              setParams({}, { replace: true })
+            <h2>{entries.length ? 'Записи не найдены' : 'Записей пока нет'}</h2>
+            {entries.length > 0 ? <button type="button" className="button secondary" onClick={() => {
+              const next = new URLSearchParams(params)
+              next.delete('status')
+              next.delete('q')
+              setParams(next, { replace: true })
               filterRef.current?.focus()
-            }}>Сбросить фильтры</button>}
+            }}>Сбросить фильтры</button> : <Link to="/analyses/new" className="button primary">Загрузить видео</Link>}
           </div>
         </div>
-      ) : (
+      ) : <>
+        <div className="history-columns record-row" aria-hidden="true">
+          <span>Запись</span><span>Вид спорта</span><span>Добавлено</span><span>Статус</span>
+        </div>
         <ul className="history-list">
           {visible.map((entry) => (
             <li key={entry.id}>
-              <AnalysisLink className="analysis-card" id={entry.id} backTo={backTo}>
-                <AnalysisThumbnail entry={entry} />
-                <div className="record-info">
-                  <div className="record-title">
-                    <strong>{entry.movement}</strong><ArrowRight size={18} />
-                  </div>
-                  <span>{entry.sport}</span>
-                  <div className="record-meta">
-                    <time dateTime={entry.created_at}>{dateFormat.format(new Date(entry.created_at))}</time>
-                    <StatusBadge status={entry.status} />
+              <AnalysisLink className="analysis-row record-row" id={entry.id} backTo={backTo}>
+                <div className="record-main">
+                  <AnalysisThumbnail entry={entry} />
+                  <div className="record-identity">
+                    <strong>{entry.movement}</strong>
+                    {entry.fileName && <span className="record-file">{entry.fileName}</span>}
                   </div>
                 </div>
+                <span className="record-sport">{entry.sport}</span>
+                <time className="record-date" dateTime={entry.created_at}>{dateFormat.format(new Date(entry.created_at))}</time>
+                <div className="record-status"><StatusBadge status={entry.status} /></div>
+                <ArrowRight className="record-open" size={18} aria-hidden="true" />
               </AnalysisLink>
             </li>
           ))}
         </ul>
-      )}
-    </section>}
+      </>}
+    </section>
   </>
 }
 
 function App() {
   const { pathname } = useLocation()
-  const isLive = pathname === '/live'
-  return <>
-    <header className="workspace-bar">
-      <div className="top-inner">
-        <Link className="brand" to="/"><span><Activity size={23} /></span><strong>Motion Intelligence</strong></Link>
-        <nav aria-label="Основная навигация">
-          <NavLink end to="/" className={pathname.startsWith('/analyses/') && pathname !== '/analyses/new' ? 'section-active' : undefined}>Анализы</NavLink>
-          <NavLink to="/analyses/new">Загрузка</NavLink>
-          <NavLink to="/live">Live</NavLink>
-        </nav>
-      </div>
+  const isLive = Boolean(matchPath('/live', pathname))
+  const inAnalysis = matchPath('/analyses/:id', pathname) && !matchPath('/analyses/new', pathname)
+  return <div className="workspace">
+    <header className="workspace-navigation">
+      <Link className="brand" to="/"><span><Activity size={23} aria-hidden="true" /></span><strong>Motion Intelligence</strong></Link>
+      <nav aria-label="Основная навигация">
+        <Link to="/" aria-current={pathname === '/' ? 'page' : inAnalysis ? 'location' : undefined}>
+          <ListVideo size={19} aria-hidden="true" /> Анализы
+        </Link>
+        <NavLink to="/analyses/new"><Upload size={18} aria-hidden="true" /> Загрузка</NavLink>
+        <NavLink to="/live"><Video size={18} aria-hidden="true" /> Live</NavLink>
+      </nav>
     </header>
-    <main className={isLive ? 'live-main' : 'shell'}>
+    <main className={isLive ? 'live-main' : pathname === '/' ? 'shell library-shell' : 'shell'}>
       <Routes>
         <Route path="/" element={<History />} />
         <Route path="/analyses/new" element={<UploadForm />} />
@@ -245,7 +228,7 @@ function App() {
         <Route path="*" element={<div className="page-heading"><h1>Страница не найдена</h1><Link className="button secondary" to="/">К анализам</Link></div>} />
       </Routes>
     </main>
-  </>
+  </div>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)
