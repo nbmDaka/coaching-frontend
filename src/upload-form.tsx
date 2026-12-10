@@ -89,11 +89,9 @@ export function UploadForm() {
   return <div className="form-page">
     <header className="page-heading">
       <h1>Новый анализ</h1>
-      <p>Добавьте видео и укажите, какое движение в нём записано.</p>
     </header>
     <form className="upload-form" onSubmit={submit}>
       <div className="upload-field">
-        <h2>Видеозапись</h2>
         <input id="video-file" ref={input} type="file" className="visually-hidden" aria-label="Выбрать видео"
           accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" disabled={busy}
           onChange={(event) => {
@@ -128,13 +126,14 @@ export function UploadForm() {
               select(event.dataTransfer.files[0])
             }}>
             <Upload size={24} />
-            <strong>Выберите видео или перетащите его сюда</strong>
+            <strong>Перетащите видео сюда</strong>
             <span>MP4, MOV, WebM · до 60 секунд и 500 МБ</span>
+            <span className="choose-file">Выбрать файл</span>
           </label>
         )}
       </div>
       <section className="upload-settings">
-        <h2>Данные записи</h2>
+        <h2>О тренировке</h2>
         <div className="fields">
           <label>Вид спорта<input name="sport" placeholder="Например, фитнес" required maxLength={80} disabled={busy} /></label>
           <label>Движение<input name="movement" placeholder="Например, приседание" required maxLength={120} disabled={busy} /></label>
