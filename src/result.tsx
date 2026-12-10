@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Activity, ArrowLeft, Clock3, ScanLine, TriangleAlert } from 'lucide-react'
+import { Activity, Clock3, ScanLine, TriangleAlert } from 'lucide-react'
 import { confirmUpload, dateFormat, errorMessage, getAnalysis, rememberAnalysis, statusLabels, type Analysis, type Status } from './analysis'
 import { PosePlayer } from './pose-player'
 
@@ -75,7 +75,6 @@ function AnalysisResult({ id }: { id: string }) {
 
   const result = analysis?.result
   return <>
-    <Link className="back" to="/"><ArrowLeft size={17} /> Анализы</Link>
     <header className="page-heading result-heading">
       <div>
         <h1>{analysis?.movement ?? 'Результат анализа'}</h1>

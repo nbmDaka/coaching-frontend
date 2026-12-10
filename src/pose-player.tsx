@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ScanLine, TriangleAlert } from 'lucide-react'
+import { Clapperboard, ScanLine, TriangleAlert } from 'lucide-react'
 import { errorMessage, getVideo, type PoseResult } from './analysis'
 
 // Connections use the MediaPipe Pose Landmarker landmark order.
@@ -126,9 +126,9 @@ export function PosePlayer({ id, result }: { id: string; result: PoseResult }) {
   }
 
   return <div className="result-grid">
-    <section className="panel player">
+    <section className="player">
       <div className="panel-heading">
-        <h2>Видео и поза</h2>
+        <h2><Clapperboard size={16} /> Видео и поза</h2>
         <label className="pose-toggle"><input type="checkbox" checked={showPose} onChange={(event) => setShowPose(event.target.checked)} /> Скелет</label>
       </div>
       <div className="video-stage" ref={stage}>
@@ -156,9 +156,10 @@ export function PosePlayer({ id, result }: { id: string; result: PoseResult }) {
         <div className="legend"><i /> Поза распознана</div>
       </div>
     </section>
-    <aside className="panel insights">
+    <aside className="insights">
       <h2>Данные разбора</h2>
       <div className="coverage"><ScanLine size={20} /><div><strong>{Math.round(result.pose_coverage * 100)}%</strong><span>кадров с распознанной позой</span></div></div>
+      <meter className="coverage-meter" value={result.pose_coverage} min={0} max={1} aria-label="Доля кадров с распознанной позой" />
       <div className="sample-count"><span>Проверено кадров</span><strong>{result.sampled_frames}</strong></div>
       <h3>Подсказки по съёмке</h3>
       {result.recommendations.length ? result.recommendations.map((tip) => (

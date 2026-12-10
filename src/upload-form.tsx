@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, FileVideo, Upload, X } from 'lucide-react'
+import { FileVideo, Upload, X } from 'lucide-react'
 import { confirmUpload, createAnalysis, errorMessage, rememberAnalysis, uploadVideo, type AnalysisEntry } from './analysis'
 
 const formats: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }
@@ -87,18 +87,13 @@ export function UploadForm() {
   }
 
   return <div className="form-page">
-    <Link className="back" to="/"><ArrowLeft size={17} /> Анализы</Link>
     <header className="page-heading">
       <h1>Новый анализ</h1>
-      <p>Укажите движение и добавьте видео, на котором его хорошо видно.</p>
+      <p>Добавьте видео и укажите, какое движение в нём записано.</p>
     </header>
-    <form className="panel upload-form" onSubmit={submit}>
-      <div className="fields">
-        <label>Вид спорта<input name="sport" placeholder="Например, фитнес" required maxLength={80} disabled={busy} /></label>
-        <label>Движение<input name="movement" placeholder="Например, приседание" required maxLength={120} disabled={busy} /></label>
-      </div>
+    <form className="upload-form" onSubmit={submit}>
       <div className="upload-field">
-        <span className="field-label">Видео</span>
+        <h2>Видеозапись</h2>
         <input id="video-file" ref={input} type="file" className="visually-hidden" aria-label="Выбрать видео"
           accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" disabled={busy}
           onChange={(event) => {
@@ -138,15 +133,22 @@ export function UploadForm() {
           </label>
         )}
       </div>
-      {error && <p className="notice danger" role="alert">{error}</p>}
-      {busy && <div className="upload-progress" role="status">
-        <progress max={100} value={progress} aria-label="Прогресс загрузки" />
-        <span>{progress === 100 ? 'Подтверждаем загрузку…' : `Загрузка видео · ${progress}%`}</span>
-      </div>}
-      <div className="form-actions">
-        <Link to="/" className="button secondary">Отмена</Link>
-        <button type="submit" className="button primary" disabled={busy}><Upload size={17} /> Запустить анализ</button>
-      </div>
+      <section className="upload-settings">
+        <h2>Данные записи</h2>
+        <div className="fields">
+          <label>Вид спорта<input name="sport" placeholder="Например, фитнес" required maxLength={80} disabled={busy} /></label>
+          <label>Движение<input name="movement" placeholder="Например, приседание" required maxLength={120} disabled={busy} /></label>
+        </div>
+        {error && <p className="notice danger" role="alert">{error}</p>}
+        {busy && <div className="upload-progress" role="status">
+          <progress max={100} value={progress} aria-label="Прогресс загрузки" />
+          <span>{progress === 100 ? 'Подтверждаем загрузку…' : `Загрузка видео · ${progress}%`}</span>
+        </div>}
+        <div className="form-actions">
+          <button type="submit" className="button primary" disabled={busy}><Upload size={17} /> Запустить анализ</button>
+          <Link to="/" className="button secondary">Отмена</Link>
+        </div>
+      </section>
     </form>
   </div>
 }
