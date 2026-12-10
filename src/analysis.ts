@@ -1,3 +1,5 @@
+import { api } from './api'
+
 export type Status = 'uploading' | 'queued' | 'completed' | 'failed'
 export type Point = { x: number; y: number; visibility: number }
 export type PoseFrame = { timestamp_ms: number; landmarks: Point[] }
@@ -41,54 +43,17 @@ export function formatTime(ms: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}.${Math.floor(ms / 100) % 10}`
 }
 
-const historyKey = 'motion-intelligence.analyses'
-
-export function readHistory(): AnalysisEntry[] {
-  try {
-    return JSON.parse(localStorage.getItem(historyKey) ?? '[]') as AnalysisEntry[]
-  } catch {
-    return []
-  }
-}
-
-export function rememberAnalysis(entry: AnalysisEntry) {
-  const history = readHistory()
-  const previous = history.find(({ id }) => id === entry.id)
-  const next = [{ ...previous, ...entry }, ...history.filter(({ id }) => id !== entry.id)]
-  next.sort((a, b) => b.created_at.localeCompare(a.created_at))
-  try {
-    localStorage.setItem(historyKey, JSON.stringify(next))
-  } catch {
-    // The result URL still works when storage is unavailable.
-  }
-}
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`/v1${path}`, init)
-  } catch (error) {
-    if (init?.signal?.aborted) throw error
-    throw new Error('Не удалось связаться с сервером. Проверьте подключение и повторите попытку.')
-  }
-  if (!response.ok) {
-    const messages: Record<number, string> = {
-      401: 'Проверьте локальную настройку доступа к API.',
-      404: 'Анализ не найден.',
-      409: 'Сервер ещё не подтвердил загрузку файла.',
-    }
-    throw new Error(messages[response.status] ?? 'Сервер не смог выполнить запрос. Повторите попытку.')
-  }
-  return response.json() as Promise<T>
+export function listAnalyses(signal: AbortSignal) {
+  return api<AnalysisEntry[]>('/analyses', { signal })
 }
 
 type UploadSlot = { id: string; upload: { url: string; fields: Record<string, string> } }
 
-export function createAnalysis(sport: string, movement: string, contentType: string, signal: AbortSignal) {
+export function createAnalysis(sport: string, movement: string, contentType: string, fileName: string, signal: AbortSignal) {
   return api<UploadSlot>('/analyses', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sport, movement, content_type: contentType }),
+    body: JSON.stringify({ sport, movement, content_type: contentType, file_name: fileName }),
     signal,
   })
 }

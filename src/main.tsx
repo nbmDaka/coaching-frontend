@@ -1,8 +1,10 @@
 import { StrictMode, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, matchPath, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Activity, ArrowRight, Clapperboard, ListVideo, Search, Upload, Video, X } from 'lucide-react'
-import { dateFormat, getAnalysis, getVideo, readHistory, rememberAnalysis, type AnalysisEntry, type Status } from './analysis'
+import { BrowserRouter, Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Activity, ArrowRight, Clapperboard, ListVideo, LogOut, Search, Upload, Video, X } from 'lucide-react'
+import { dateFormat, errorMessage, getVideo, listAnalyses, type AnalysisEntry, type Status } from './analysis'
+import { ApiError, sessionExpired } from './api'
+import { AuthPage, getAccount, logout, type Account } from './auth'
 import { Result, StatusBadge } from './result'
 import { UploadForm } from './upload-form'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -75,7 +77,7 @@ function AnalysisLink({ id, className, backTo, children }: {
 }
 
 function History() {
-  const [entries, setEntries] = useState(readHistory)
+  const [entries, setEntries] = useState<AnalysisEntry[] | null>(null)
   const [refreshError, setRefreshError] = useState(false)
   const [params, setParams] = useSearchParams()
   const location = useLocation()
@@ -101,24 +103,17 @@ function History() {
   useEffect(() => {
     const controller = new AbortController()
     const refresh = async () => {
-      const pending = readHistory().filter(({ status }) => status === 'queued')
-      if (!pending.length) {
-        setEntries(readHistory())
+      try {
+        const records = await listAnalyses(controller.signal)
+        if (controller.signal.aborted) return
+        setEntries(records)
         setRefreshError(false)
-        return
-      }
-      const results = await Promise.allSettled(pending.map(({ id }) => getAnalysis(id, controller.signal)))
-      if (controller.signal.aborted) return
-      for (const result of results) {
-        if (result.status === 'fulfilled') {
-          const { id, sport, movement, status, created_at } = result.value
-          rememberAnalysis({ id, sport, movement, status, created_at })
+        if (records.some(({ status }) => status === 'queued')) timer = window.setTimeout(refresh, 4000)
+      } catch {
+        if (!controller.signal.aborted) {
+          setRefreshError(true)
+          timer = window.setTimeout(refresh, 4000)
         }
-      }
-      setEntries(readHistory())
-      setRefreshError(results.some(({ status }) => status === 'rejected'))
-      if (readHistory().some(({ status }) => status === 'queued')) {
-        timer = window.setTimeout(refresh, 4000)
       }
     }
     let timer: number | undefined
@@ -130,7 +125,7 @@ function History() {
   }, [])
 
   const search = query.trim().toLocaleLowerCase()
-  const visible = entries.filter((entry) => matchesFilter(entry.status, filter) &&
+  const visible = (entries ?? []).filter((entry) => matchesFilter(entry.status, filter) &&
     [entry.movement, entry.sport, entry.fileName].some((value) => value?.toLocaleLowerCase().includes(search)))
 
   return <>
@@ -138,7 +133,7 @@ function History() {
       <h1 id="library-title">Анализы</h1>
     </header>
     <section className="history" aria-labelledby="library-title">
-      {entries.length > 0 && <div className="history-toolbar">
+      {!!entries?.length && <div className="history-toolbar">
         <div className="history-search">
           <label htmlFor="record-search">Поиск по записям</label>
           <div className="history-search-field">
@@ -162,8 +157,10 @@ function History() {
           <span className="history-count" role="status">Показано {visible.length} из {entries.length}</span>
         </div>
       </div>}
-      {refreshError && <p className="notice" role="status">Не удалось обновить статус. Показываем последнее состояние.</p>}
-      {visible.length === 0 ? (
+      {refreshError && <p className="notice" role="status">
+        {entries ? 'Не удалось обновить список. Показываем последние данные.' : 'Не удалось загрузить записи. Повторяем запрос…'}
+      </p>}
+      {!entries ? (!refreshError && <p className="muted" role="status">Загружаем записи…</p>) : visible.length === 0 ? (
         <div className="empty">
           <div>
             <h2>{entries.length ? 'Записи не найдены' : 'Записей пока нет'}</h2>
@@ -205,9 +202,70 @@ function History() {
 }
 
 function App() {
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { pathname } = location
   const isLive = Boolean(matchPath('/live', pathname))
   const inAnalysis = matchPath('/analyses/:id', pathname) && !matchPath('/analyses/new', pathname)
+  const register = Boolean(matchPath('/register', pathname))
+  const onAuthPage = register || Boolean(matchPath('/login', pathname))
+  const [account, setAccount] = useState<Account | null | undefined>(undefined)
+  const [sessionError, setSessionError] = useState('')
+  const [sessionRetry, setSessionRetry] = useState(0)
+  const [leaving, setLeaving] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getAccount(controller.signal).then((user) => {
+      if (!controller.signal.aborted) setAccount(user)
+    }).catch((cause) => {
+      if (controller.signal.aborted) return
+      if (cause instanceof ApiError && cause.status === 401) setAccount(null)
+      else setSessionError(errorMessage(cause))
+    })
+    return () => controller.abort()
+  }, [sessionRetry])
+
+  useEffect(() => {
+    const expire = () => setAccount(null)
+    window.addEventListener(sessionExpired, expire)
+    return () => window.removeEventListener(sessionExpired, expire)
+  }, [])
+
+  async function signOut() {
+    if (leaving) return
+    setLogoutError('')
+    setLeaving(true)
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+      setAccount(null)
+    } catch (cause) {
+      setLogoutError(errorMessage(cause))
+    } finally {
+      setLeaving(false)
+    }
+  }
+
+  if (account === undefined) return <main className="auth-shell">
+    {sessionError ? <>
+      <p className="notice danger" role="alert">{sessionError}</p>
+      <button className="button secondary" onClick={() => {
+        setSessionError('')
+        setSessionRetry((current) => current + 1)
+      }}>Повторить запрос</button>
+    </> : <p role="status" className="muted">Проверяем вход…</p>}
+  </main>
+
+  if (onAuthPage) {
+    const next: unknown = location.state?.returnTo
+    const returnTo = typeof next === 'string' && /^\/(?![/\\])/.test(next) ? next : '/'
+    return account ? <Navigate to={returnTo} replace /> :
+      <AuthPage key={pathname} register={register} onSignIn={setAccount} />
+  }
+  if (!account) return <Navigate to="/login" replace state={{ returnTo: pathname + location.search + location.hash }} />
+
   return <div className="workspace">
     <header className="workspace-navigation">
       <Link className="brand" to="/"><span><Activity size={23} aria-hidden="true" /></span><strong>Motion Intelligence</strong></Link>
@@ -218,6 +276,16 @@ function App() {
         <NavLink to="/analyses/new"><Upload size={18} aria-hidden="true" /> Загрузка</NavLink>
         <NavLink to="/live"><Video size={18} aria-hidden="true" /> Live</NavLink>
       </nav>
+      <div className="workspace-profile">
+        <div className="profile-identity">
+          <strong>{account.first_name} {account.last_name}</strong>
+          <span>@{account.username}</span>
+        </div>
+        <button type="button" className="profile-logout" onClick={signOut} disabled={leaving}>
+          <LogOut size={17} aria-hidden="true" /> {leaving ? 'Выходим…' : 'Выйти'}
+        </button>
+        {logoutError && <p className="notice danger" role="alert">{logoutError}</p>}
+      </div>
     </header>
     <main className={isLive ? 'live-main' : pathname === '/' ? 'shell library-shell' : 'shell'}>
       <Routes>

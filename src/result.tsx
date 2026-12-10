@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Activity, ArrowLeft, Clock3, ScanLine, TriangleAlert } from 'lucide-react'
-import { confirmUpload, dateFormat, errorMessage, getAnalysis, rememberAnalysis, statusLabels, type Analysis, type Status } from './analysis'
+import { confirmUpload, dateFormat, errorMessage, getAnalysis, statusLabels, type Analysis, type Status } from './analysis'
 import { PosePlayer } from './pose-player'
 
 export function StatusBadge({ status }: { status: Status }) {
@@ -41,9 +41,7 @@ function AnalysisResult({ id }: { id: string }) {
         if (controller.signal.aborted) return
         setAnalysis(data)
         setLoadError('')
-        const { sport, movement, status, created_at } = data
-        rememberAnalysis({ id, sport, movement, status, created_at })
-        if (status === 'queued') timer = window.setTimeout(refresh, 2500)
+        if (data.status === 'queued') timer = window.setTimeout(refresh, 2500)
       } catch (cause) {
         if (!controller.signal.aborted) setLoadError(errorMessage(cause))
       }

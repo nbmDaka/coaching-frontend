@@ -17,7 +17,6 @@
   --display: "Barlow Condensed", Inter, sans-serif;
   --workspace-gutter: clamp(24px, 3vw, 48px);
   --workspace-sidebar: 216px;
-  --workspace-mobile-header: 100px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -35,6 +34,8 @@ svg { flex-shrink: 0; }
 
 .workspace { display: grid; grid-template-columns: var(--workspace-sidebar) minmax(0, 1fr); min-height: 100dvh; }
 .workspace-navigation {
+  display: flex;
+  flex-direction: column;
   position: sticky;
   top: 0;
   align-self: start;
@@ -47,11 +48,25 @@ svg { flex-shrink: 0; }
 }
 .brand { display: inline-flex; align-items: center; gap: 9px; font: 700 1.42rem/1 var(--display); letter-spacing: .005em; }
 .brand span { display: grid; place-items: center; width: 34px; height: 34px; background: var(--orange); color: var(--navy); border-radius: 8px; }
-.workspace-navigation .brand { min-height: 44px; margin-inline: 4px; white-space: nowrap; font-size: 1.28rem; }
+.workspace-navigation .brand { align-self: flex-start; min-height: 44px; margin-inline: 4px; white-space: nowrap; font-size: 1.28rem; }
 .workspace-navigation nav { display: grid; gap: 4px; margin-top: 24px; }
 .workspace-navigation nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: 7px; color: var(--muted); font-size: .88rem; font-weight: 600; }
 .workspace-navigation nav a:hover, .workspace-navigation nav a[aria-current] { background: var(--slate); color: var(--white); }
 .workspace-navigation nav a[aria-current] svg { color: var(--orange); }
+.workspace-profile { display: grid; gap: 8px; margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--line); }
+.workspace-navigation nav { margin-bottom: 20px; }
+.profile-identity { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.profile-identity strong { font-size: .88rem; }
+.profile-identity span, .auth-hint { color: var(--muted); font-size: .8rem; }
+.profile-logout { display: inline-flex; justify-self: start; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; margin-inline-start: -8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: .84rem; }
+.profile-logout:hover { background: var(--slate); color: var(--white); }
+.auth-shell { display: grid; align-content: center; gap: 20px; min-height: 100dvh; width: min(calc(100% - 32px), 390px); margin-inline: auto; padding-block: 24px; }
+.auth-shell .brand { justify-self: start; }
+.auth-shell h1 { font-size: clamp(1.8rem, 4vw, 2.45rem); }
+.auth-form .button { margin-top: 4px; }
+.auth-form input { min-height: 44px; font-size: 1rem; }
+.auth-switch { justify-self: start; color: var(--sky); padding-block: 6px; font-size: .88rem; }
+.auth-switch:hover { text-decoration: underline; }
 .shell { width: min(100% - 2 * var(--workspace-gutter), 1560px); margin-inline: var(--workspace-gutter) auto; padding-block: 32px 60px; container: workspace-content / inline-size; }
 .page-heading { margin-bottom: 24px; }
 .page-heading p { color: var(--muted); margin-top: 9px; }
@@ -226,7 +241,7 @@ progress { width: 100%; accent-color: var(--orange); }
 .live-footer p[role="alert"] { color: #ffb3b3; }
 
 @media (max-width: 900px) {
-  .workspace { display: block; --workspace-gutter: 16px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; --workspace-gutter: 16px; }
   .workspace-navigation { position: static; min-height: 0; max-height: none; padding: 0 var(--workspace-gutter); border-inline-end: 0; border-bottom: 1px solid var(--line); overflow: visible; }
   .workspace-navigation .brand { min-height: 52px; margin: 0; gap: 8px; }
   .brand span { width: 28px; height: 28px; }
@@ -234,7 +249,12 @@ progress { width: 100%; accent-color: var(--orange); }
   .workspace-navigation nav { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; }
   .workspace-navigation nav a { min-height: 48px; gap: 7px; padding: 7px 10px; border-radius: 0; border-bottom: 2px solid transparent; font-size: .83rem; }
   .workspace-navigation nav a[aria-current] { background: transparent; border-bottom-color: var(--orange); }
-  .live-studio { min-height: calc(100dvh - var(--workspace-mobile-header) - 1px); }
+  .workspace-profile { grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0; padding: 4px 0; }
+  .workspace-profile .notice { grid-column: 1 / -1; }
+  .profile-logout { margin: 0; }
+  .live-main { display: grid; }
+  .live-studio { min-height: 0; }
+  .live-studio.live-setup { align-self: start; }
 }
 
 @container workspace-content (max-width: 680px) {

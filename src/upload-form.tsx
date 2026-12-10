@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FileVideo, Upload, X } from 'lucide-react'
-import { confirmUpload, createAnalysis, errorMessage, rememberAnalysis, uploadVideo, type AnalysisEntry } from './analysis'
+import { confirmUpload, createAnalysis, errorMessage, uploadVideo } from './analysis'
 
 const formats: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' }
 const maxSize = 500 * 1024 * 1024
@@ -66,16 +66,10 @@ export function UploadForm() {
     setBusy(true)
     setProgress(0)
     try {
-      const slot = await createAnalysis(sport, movement, formats[extension], controller.signal)
+      const slot = await createAnalysis(sport, movement, formats[extension], file.name, controller.signal)
       await uploadVideo(slot.upload, file, setProgress, controller.signal)
-      const entry: AnalysisEntry = {
-        id: slot.id, sport, movement, status: 'uploading',
-        created_at: new Date().toISOString(), fileName: file.name,
-      }
-      rememberAnalysis(entry)
       try {
-        const { status } = await confirmUpload(slot.id, controller.signal)
-        rememberAnalysis({ ...entry, status })
+        await confirmUpload(slot.id, controller.signal)
       } finally {
         // The result screen can retry confirmation without uploading the file again.
         if (!controller.signal.aborted) navigate(`/analyses/${slot.id}`)
