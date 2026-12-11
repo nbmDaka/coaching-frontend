@@ -60,13 +60,37 @@ svg { flex-shrink: 0; }
 .profile-identity span, .auth-hint { color: var(--muted); font-size: .8rem; }
 .profile-logout { display: inline-flex; justify-self: start; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; margin-inline-start: -8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: .84rem; }
 .profile-logout:hover { background: var(--slate); color: var(--white); }
+.auth-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 100dvh; }
+.auth-visual {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 52% 46%, color-mix(in srgb, var(--sky) 13%, transparent), transparent 67%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--line) 40%, transparent) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--line) 40%, transparent) 0 1px, transparent 1px 48px),
+    var(--navy);
+}
+.auth-visual canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.auth-motion-caption { position: absolute; top: 33%; left: 11%; display: grid; gap: 6px; color: var(--muted); font-size: .9rem; font-weight: 600; }
+.auth-motion-caption strong { color: var(--orange); font: 400 clamp(2.5rem, 5.8vw, 5.4rem)/1 var(--mono); letter-spacing: -.04em; }
+.auth-surface { display: grid; align-items: center; padding: 36px clamp(24px, 5vw, 72px); background: var(--slate); }
 .auth-shell { display: grid; align-content: center; gap: 20px; min-height: 100dvh; width: min(calc(100% - 32px), 390px); margin-inline: auto; padding-block: 24px; }
+.auth-surface .auth-shell { min-height: 0; width: min(100%, 390px); padding: 0; }
 .auth-shell .brand { justify-self: start; }
 .auth-shell h1 { font-size: clamp(1.8rem, 4vw, 2.45rem); }
 .auth-form .button { margin-top: 4px; }
 .auth-form input { min-height: 44px; font-size: 1rem; }
 .auth-switch { justify-self: start; color: var(--sky); padding-block: 6px; font-size: .88rem; }
 .auth-switch:hover { text-decoration: underline; }
+
+@media (max-width: 680px) {
+  .auth-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: clamp(140px, 32vw, 210px) 1fr; }
+  .auth-motion-caption { top: 50%; left: 20px; translate: 0 -50%; font-size: .8rem; }
+  .auth-motion-caption strong { font-size: 2.25rem; }
+  .auth-surface { align-items: start; padding: 24px 20px 36px; }
+}
+
 .shell { width: min(100% - 2 * var(--workspace-gutter), 1560px); margin-inline: var(--workspace-gutter) auto; padding-block: 32px 60px; container: workspace-content / inline-size; }
 .page-heading { margin-bottom: 24px; }
 .page-heading p { color: var(--muted); margin-top: 9px; }
